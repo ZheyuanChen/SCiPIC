@@ -1,0 +1,47 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging and build artefacts
+build/
+dist/
+*.egg-info/
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+*~
+
+# Generated SCiPIC/EPOCH data and local run output
+epoch_injection_data/
+epoch_tests/runs/
+epoch_tests/runs_3d/
+epoch_tests/cases/*/*.dat
+epoch_tests/cases_3d/*/*.dat
+*.sdf
+benchmark_results.png
+paper_benchmark_3d.json
+tmp/
+
+# Local EPOCH build products
+epoch_dev/
+epoch*/bin/
+epoch*/obj/
+
+# Internal development and review documents
+dev_log.md
+SCIPIC_CODE_AUDIT_REPORT.md
+docs/literature_review.md
+docs/roadmap.md

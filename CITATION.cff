@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use SCiPIC in research, please cite this software release."
+title: "SCiPIC: Stratton--Chu in Particle-in-Cell simulations"
+type: software
+authors:
+  - family-names: Chen
+    given-names: Zheyuan
+repository-code: "https://github.com/ZheyuanChen/SCiPIC"
+url: "https://github.com/ZheyuanChen/SCiPIC"
+version: 1.0.0
+license: BSD-3-Clause
+abstract: >-
+  SCiPIC propagates two-dimensional TM and fully vectorial
+  three-dimensional laser fields reflected by parabolic mirrors and exports
+  amplitude/phase profiles for modified EPOCH particle-in-cell simulations.
