@@ -3,18 +3,18 @@ import pytest
 from scipy.integrate import quad
 
 from paper_benchmark_3d import run_benchmark, run_case
-from scpic.fields import (
+from scipic.fields import (
     C,
     LinearPolarisedSuperGaussian3D,
     TM01RadiallyPolarisedBeam3D,
 )
-from scpic.mirrors import ParabolicMirror3D
-from scpic.pulse import (
+from scipic.mirrors import ParabolicMirror3D
+from scipic.pulse import (
     SuperGaussianSpectrum,
     electric_intensity,
     reconstruct_analytic_signal,
 )
-from scpic.solvers import evaluate_SC_3D
+from scipic.solvers import evaluate_SC_3D
 
 
 def test_oap90_geometry_area_and_chief_ray():

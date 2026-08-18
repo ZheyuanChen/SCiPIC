@@ -84,7 +84,7 @@ The 2D calculation is a reduced model, not a slice of the full 3D result.
 | `TM01RadiallyPolarisedBeam3D` | Vallières collimated radial TM01 benchmark |
 | `FiniteRayleighTM01Beam3D` | Radial Gaussian whose waist is at a finite distance |
 | `ParaxialGaussLaguerreBeam3D` | Axisymmetric radial-mode decomposition of a collimated linear beam |
-| `RadiallyPolarisedSuperGaussian3D` | Simplified transverse radial envelope; not the Vallières TM01 model |
+| `RadiallyPolarisedSuperGaussian3D` | Simplified regular \(r\)-weighted transverse radial envelope; not the Vallières TM01 model |
 | `IncidentFieldTM` | Monochromatic 2D TM input |
 
 ### Spectrum class
@@ -111,7 +111,7 @@ with the focus at the origin.
 Available paper presets are:
 
 ```python
-from scpic import ParabolicMirror3D
+from scipic import ParabolicMirror3D
 
 oap = ParabolicMirror3D.vallieres_oap90()
 hnap = ParabolicMirror3D.vallieres_hnap()
@@ -153,7 +153,7 @@ neighbouring points:
 ```python
 import numpy as np
 
-from scpic import (
+from scipic import (
     LinearPolarisedSuperGaussian3D,
     ParabolicMirror3D,
     evaluate_SC_3D,
@@ -205,7 +205,7 @@ global `+z`.
 ### Parameterised spectrum
 
 ```python
-from scpic import SuperGaussianSpectrum
+from scipic import SuperGaussianSpectrum
 
 spectrum = SuperGaussianSpectrum.from_wavelength_bandwidth(
     central_wavelength=800e-9,
@@ -234,7 +234,7 @@ in SI units directly.
 If `energy_density_lambda` represents \(dE/d\lambda\):
 
 ```python
-from scpic import SampledSpectrum
+from scipic import SampledSpectrum
 
 spectrum = SampledSpectrum.from_wavelength_samples(
     wavelengths,
@@ -268,12 +268,13 @@ spectrum.validate_envelope_time_samples(times, carrier)
 The envelope timestep is controlled by the maximum detuning
 \(|\omega_n-\omega_c|\), so it can be substantially larger than an
 optical-carrier timestep. Both checks reject a time span as long as the
-periodic discrete representation.
+periodic discrete representation. The 2D and 3D broadband propagators call
+the appropriate validation automatically.
 
 ### Propagation
 
 ```python
-from scpic import propagate_broadband_3d
+from scipic import propagate_broadband_3d
 
 result = propagate_broadband_3d(
     observations,
@@ -330,7 +331,7 @@ EPOCH supplies the final carrier factor internally.
 For a large plane or volume, consume chunks directly:
 
 ```python
-from scpic import iter_broadband_field_chunks
+from scipic import iter_broadband_field_chunks
 
 for chunk in iter_broadband_field_chunks(
     observations,
@@ -414,7 +415,7 @@ been compared numerically with NumPy on that hardware.
 of optical path difference:
 
 ```python
-from scpic import ZernikeWavefront
+from scipic import ZernikeWavefront
 
 wavefront = ZernikeWavefront(
     pupil_radius=mirror.D / 2,
@@ -428,7 +429,9 @@ wavefront = ZernikeWavefront(
 ```
 
 The non-piston coefficient is its RMS contribution because the implemented
-modes are orthonormal on the unit disk.
+modes are orthonormal on the complete unit disk. Restricted to a TP annulus,
+the same disk modes are not orthogonal and the coefficient is not by itself
+the illuminated-pupil RMS contribution.
 
 ### Measured map
 
@@ -461,7 +464,12 @@ Confirm the following before using a vendor or wavefront-sensor file:
 - whether missing or invalid pixels lie within the illuminated aperture.
 
 Pass the callable as `wavefront_opd=measured_wavefront`. SCiPIC applies
-\(+k\,\mathrm{OPD}\) separately at every spectral component.
+\(+k\,\mathrm{OPD}\) separately at every spectral component. This is a
+phase-screen approximation: the nominal propagation direction and
+\(\mathbf B=\hat{\mathbf d}\times\mathbf E/c\) are retained. Check that the
+transverse phase gradient corresponds to a small local angle; arbitrary
+rapidly varying screens are not automatically Maxwell-consistent incident
+fields.
 
 ### Chromatic aberrations and space-time couplings
 
@@ -469,7 +477,7 @@ Use `spatio_spectral_phase(points, angular_frequency)` when the spatial phase
 cannot be written as one fixed OPD map. The callable returns phase in radians:
 
 ```python
-from scpic import ChromaticZernikePhase
+from scipic import ChromaticZernikePhase
 
 omega_c = 2 * np.pi * 299_792_458.0 / 800e-9
 chromatic_phase = ChromaticZernikePhase.jolly_angular_dispersion(
@@ -504,7 +512,7 @@ Run convergence on the actual EPOCH injection line or plane and at the
 shortest relevant wavelength:
 
 ```python
-from scpic import surface_quadrature_convergence
+from scipic import surface_quadrature_convergence
 
 convergence = surface_quadrature_convergence(
     observations,
@@ -541,7 +549,7 @@ See [validation.md](validation.md) for a complete acceptance sequence.
 For one transverse complex phasor:
 
 ```python
-from scpic import export_epoch_profile
+from scipic import export_epoch_profile
 
 exported = export_epoch_profile(
     "epoch_injection_data",
@@ -559,7 +567,7 @@ Set the EPOCH laser `amp` to `exported.field_scale`.
 For a transform-limited Gaussian pulse defined at focus:
 
 ```bash
-scpic-generate-epoch2d \
+scipic-generate-epoch2d \
   --output epoch2d_pulse \
   --wavelength-um 0.8 \
   --tau-fwhm-fs 60 \
@@ -662,15 +670,17 @@ For strong space-time coupling, check whether the field contains a resolved
 phase singularity:
 
 ```python
-from scpic import epoch_phase_diagnostics
+from scipic import epoch_phase_diagnostics
 
 phase_check = epoch_phase_diagnostics(envelope)
-if phase_check.has_phase_singularity:
-    raise RuntimeError("study the required EPOCH phase branch cut explicitly")
+if phase_check.has_phase_topology_risk:
+    raise RuntimeError("study the required EPOCH phase topology explicitly")
 ```
 
-A nonzero winding count means that no globally continuous scalar phase exists.
-It does not mean that the optical field is invalid.
+A nonzero winding count confirms that no globally continuous scalar phase
+exists. An enclosed low-amplitude component is also flagged because it can
+hide a grid-centred vortex from the one-cell winding test. Neither result
+means that the optical field is invalid.
 
 `generate_epoch2d_oap_pulse()` uses a `phase_amplitude_floor` of `1e-3` by
 default. This changes phase only where intensity is below (10^{-6}) of peak,
@@ -732,7 +742,7 @@ reference_phase = np.angle(
 For fields reshaped to `(nx, ny, nz, 3)`:
 
 ```python
-from scpic import maxwell_residuals
+from scipic import maxwell_residuals
 
 residuals = maxwell_residuals(
     electric_grid,
@@ -751,7 +761,7 @@ grid and mirror quadrature before interpreting a plateau.
 For `(nt, nx, ny, nz, 3)` fields:
 
 ```python
-from scpic import time_domain_maxwell_residuals
+from scipic import time_domain_maxwell_residuals
 
 residuals = time_domain_maxwell_residuals(
     electric_time_grid,
@@ -764,10 +774,15 @@ residuals = time_domain_maxwell_residuals(
 )
 ```
 
+If these arrays are carrier-referenced complex envelopes rather than full
+fields, also pass `carrier_angular_frequency=omega_c`. Omitting it would test
+the envelope against the full-field curl equations and produce misleading
+order-unity residuals.
+
 ### Energy and power
 
 ```python
-from scpic import (
+from scipic import (
     integrated_field_energy,
     integrated_poynting_flux,
     relative_energy_error,

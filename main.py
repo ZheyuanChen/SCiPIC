@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from scpic.export import export_epoch_profile
-from scpic.fields import IncidentFieldTM, electric_from_magnetic_tm
-from scpic.mirrors import ParabolicMirror2D
-from scpic.solvers import evaluate_SC_2D
+from scipic.export import export_epoch_profile
+from scipic.fields import IncidentFieldTM, electric_from_magnetic_tm
+from scipic.mirrors import ParabolicMirror2D
+from scipic.solvers import evaluate_SC_2D
 
 
 def main():
@@ -50,7 +50,7 @@ def main():
     print(f"Wrote {result.shape[0]} float64 samples to {result.amplitude_file}")
     print(f"Wrote EPOCH phases to {result.phase_file}")
     print(f"Set the EPOCH laser amp to {result.field_scale:.9e} V/m")
-    print("Use an x_max laser with pol = 0 and map SCPIC z to EPOCH y.")
+    print("Use an x_max laser with pol = 0 and map SCiPIC z to EPOCH y.")
 
 
 if __name__ == "__main__":

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from scpic.export import export_epoch_profile
-from scpic.fields import LinearPolarisedSuperGaussian3D
-from scpic.mirrors import ParabolicMirror3D
-from scpic.solvers import evaluate_SC_3D
+from scipic.export import export_epoch_profile
+from scipic.fields import LinearPolarisedSuperGaussian3D
+from scipic.mirrors import ParabolicMirror3D
+from scipic.solvers import evaluate_SC_3D
 
 
 def _write(case_dir, field, y, z, **metadata):
@@ -71,7 +71,7 @@ def _fwhm(coordinate, values):
     return float(abs(roots[1] - roots[0]))
 
 
-def generate_scpic_focus_3d(case_dir):
+def generate_scipic_focus_3d(case_dir):
     """Write the dominant tangential field upstream of the 3D OAP90 focus."""
     wavelength = 1e-6
     k = 2 * np.pi / wavelength
@@ -119,7 +119,7 @@ def generate_scpic_focus_3d(case_dir):
 GENERATORS_3D = {
     "static_gaussian_3d": generate_static_gaussian,
     "phase_tilt_3d": generate_phase_tilt,
-    "scpic_focus_3d": generate_scpic_focus_3d,
+    "scipic_focus_3d": generate_scipic_focus_3d,
 }
 
 

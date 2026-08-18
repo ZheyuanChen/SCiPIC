@@ -7,7 +7,6 @@ authors:
     given-names: Zheyuan
 repository-code: "https://github.com/ZheyuanChen/SCiPIC"
 url: "https://github.com/ZheyuanChen/SCiPIC"
-version: 1.0.0
 license: BSD-3-Clause
 abstract: >-
   SCiPIC propagates two-dimensional TM and fully vectorial

@@ -1,9 +1,7 @@
 """Incident beam, aberration and 2D TM field models."""
 
-from math import factorial
-
 import numpy as np
-from scipy.special import eval_laguerre, gamma
+from scipy.special import eval_jacobi, eval_laguerre, gamma
 
 C = 299_792_458.0
 
@@ -24,19 +22,14 @@ def _validate_zernike_mode(mode):
 
 
 def _zernike_radial_polynomial(n, m, radius):
-    radial = np.zeros_like(radius)
-    for index in range((n - m) // 2 + 1):
-        coefficient = (
-            (-1) ** index
-            * factorial(n - index)
-            / (
-                factorial(index)
-                * factorial((n + m) // 2 - index)
-                * factorial((n - m) // 2 - index)
-            )
-        )
-        radial += coefficient * radius ** (n - 2 * index)
-    return radial
+    """Evaluate ``R_n^m`` through its numerically stable Jacobi form."""
+    radial_order = (n - m) // 2
+    return radius**m * eval_jacobi(
+        radial_order,
+        0,
+        m,
+        2 * radius**2 - 1,
+    )
 
 
 def _zernike_mode(n, m, radius, theta):
@@ -572,19 +565,23 @@ class LinearPolarisedSuperGaussian3D(_SuperGaussian3D):
 
 
 class RadiallyPolarisedSuperGaussian3D(_SuperGaussian3D):
-    """Collimated radially polarised super-Gaussian beam.
+    """Simplified, regular radially polarised super-Gaussian beam.
 
-    The electric direction is the local transverse radial unit vector.  It is
-    set to zero at the single undefined point on the beam axis; this has zero
-    measure in surface and energy integrals and represents the regular centre
-    of a physical radially polarised mode.
+    The transverse field is proportional to
+    ``(r/w0) exp[-(r/w0)**spatial_order]``.  The radial factor is required for
+    a continuous vector field on axis.  This remains a deliberately simple
+    transverse model; use :class:`TM01RadiallyPolarisedBeam3D` when the
+    longitudinal incident field and the Vallières normalisation are required.
     """
 
+    @property
+    def effective_area(self):
+        """Integral of the squared regular radial envelope."""
+        p = self.spatial_order
+        return 2 * np.pi * self.w0**2 * 2 ** (-4 / p) * gamma(4 / p) / p
+
     def _polarisation_vectors(self, transverse, radius):
-        vectors = np.zeros_like(transverse)
-        nonzero = radius > 0
-        vectors[nonzero] = transverse[nonzero] / radius[nonzero, None]
-        return vectors
+        return transverse / self.w0
 
 
 class TM01RadiallyPolarisedBeam3D(_SuperGaussian3D):
@@ -721,11 +718,12 @@ class FiniteRayleighTM01Beam3D(TM01RadiallyPolarisedBeam3D):
 class ParaxialGaussLaguerreBeam3D:
     """Axisymmetric finite-distance Gauss--Laguerre incident beam.
 
-    This implements Eq. (9) of the Dumont et al. supplementary material as
-    a linearly polarised paraxial field. ``mode_coefficients`` maps the
-    non-negative radial mode number ``n`` to a complex coefficient ``c_n``.
-    It is intended for a well-collimated upstream field; longitudinal
-    corrections of order the divergence angle are not added.
+    This uses the radial basis of Eq. (9) in the Dumont et al. supplementary
+    material as a linearly polarised paraxial field. ``mode_coefficients``
+    maps the non-negative radial mode number ``n`` to a complex coefficient
+    ``c_n``.  Each mode carries its required ``(2*n + 1)`` Gouy phase.  It is
+    intended for a well-collimated upstream field; longitudinal corrections
+    of order the divergence angle are not added.
     """
 
     def __init__(
@@ -819,9 +817,14 @@ class ParaxialGaussLaguerreBeam3D:
         rayleigh_range = k * self.w0**2 / 2
         width = self.w0 * np.sqrt(1 + (longitudinal / rayleigh_range) ** 2)
         argument = 2 * radius_squared / width**2
+        gouy_phase = np.arctan(longitudinal / rayleigh_range)
         modal_sum = np.zeros(len(points), dtype=complex)
         for mode, coefficient in self.mode_coefficients.items():
-            modal_sum += coefficient * eval_laguerre(mode, argument)
+            modal_sum += (
+                coefficient
+                * eval_laguerre(mode, argument)
+                * np.exp(-2j * mode * gouy_phase)
+            )
 
         curvature_phase = (
             k
@@ -829,7 +832,6 @@ class ParaxialGaussLaguerreBeam3D:
             * longitudinal
             / (2 * (longitudinal**2 + rayleigh_range**2))
         )
-        gouy_phase = np.arctan(longitudinal / rayleigh_range)
         phase_argument = (
             k * longitudinal + curvature_phase - gouy_phase + spectral_phase
         )

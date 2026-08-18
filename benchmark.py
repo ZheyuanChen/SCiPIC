@@ -3,9 +3,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
-from scpic.mirrors import ParabolicMirror2D
-from scpic.fields import IncidentFieldTM
-from scpic.solvers import evaluate_SC_2D
+from scipic.mirrors import ParabolicMirror2D
+from scipic.fields import IncidentFieldTM
+from scipic.solvers import evaluate_SC_2D
 
 
 def gaussian_1d(z, amp, z0, w):

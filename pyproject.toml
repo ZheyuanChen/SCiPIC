@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "scpic"
-version = "1.0.0"
-description = "Stratton-Chu propagation for parabolic reflectors with EPOCH PIC profile export."
+name = "scipic"
+version = "2.0.0.dev0"
+description = "Stratton-Chu evaluator for parabolic reflectors and custom surface quadratures, with EPOCH PIC export."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
@@ -39,7 +39,7 @@ Issues = "https://github.com/ZheyuanChen/SCiPIC/issues"
 Changelog = "https://github.com/ZheyuanChen/SCiPIC/blob/main/CHANGELOG.md"
 
 [project.scripts]
-scpic-generate-epoch2d = "scpic.cli:generate_epoch2d_main"
+scipic-generate-epoch2d = "scipic.cli:generate_epoch2d_main"
 
 [project.optional-dependencies]
 dev = [
@@ -51,9 +51,9 @@ mpi = [
     "mpi4py>=3.1.0"
 ]
 
-# Retain the original package path used by the validated campaign.
+# This tells Hatchling exactly where to find the scipic package.
 [tool.hatch.build.targets.wheel]
-packages = ["src/scpic"]
+packages = ["src/scipic"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

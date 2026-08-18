@@ -1,30 +1,36 @@
 # SCiPIC
 
-> **Naming note:** This release preserves the original **SCPIC** project
-> identity in its `scpic` Python distribution, import package, and commands,
-> as used for the simulation campaign. The project is now called **SCiPIC**,
-> which is the name used throughout the documentation and accompanying
-> publication.
-
-## Version scope
-
-Version 1.0.0 is the archival release of the implementation used to generate
-the documented 2D EPOCH campaign profiles. It retains the original `scpic`
-identifiers for reproducibility. Later SCiPIC releases add stricter validation
-and corrections to non-campaign three-dimensional and diagnostic paths; use
-version 2.0.0 or later for new work that relies on those paths. Existing
-campaign profiles should remain version- and hash-pinned and need not be
-regenerated solely to adopt a later release.
-
-SCiPIC (Stratton-Chu in Particle-in-Cell simulations) computes two-dimensional
-TM or fully vectorial three-dimensional laser fields reflected by parabolic
-mirrors, then exports transverse electric-field profiles for the custom laser
-reader in the modified EPOCH checkout. The 3D path follows the physical-optics
-Stratton--Chu method of Vallières *et al.* (2023) and Dumont *et al.* (2017),
-with implementation insights from C. F. Nielsen (2022). It supports OAP90,
-on-axis and annular
+SCiPIC (Stratton--Chu in Particle-in-Cell simulations) computes two-dimensional TM or fully vectorial three-dimensional laser
+fields reflected by parabolic mirrors, then exports transverse electric-field
+profiles for the custom laser reader in the [modified EPOCH](https://github.com/ZheyuanChen/epoch_dev/tree/upstream-pr-custom-laser-injection) checkout. The 3D
+path follows the physical-optics Stratton--Chu method of [Vallières *et al.*
+(2023)](https://opg.optica.org/oe/fulltext.cfm?uri=oe-31-12-19319) and [Dumont *et al.* (2017)](https://iopscience.iop.org/article/10.1088/2040-8986/aa52e9), with implementation insights from
+[C. F. Nielsen (2022)](https://www.sciencedirect.com/science/article/pii/S0010465522001448?via%3Dihub). It supports OAP90, on-axis and annular
 transmission-parabola apertures, including the NA = 0.96 experimental geometry
-reported by Fourmaux *et al.* (2025).
+reported by [Fourmaux *et al.* (2025)](https://opg.optica.org/ol/abstract.cfm?uri=ol-50-22-7027).
+
+## Current development version
+
+The `main` branch contains unreleased development for the next major SCiPIC
+version. The Python distribution and import package change from `scpic` to
+`scipic`, and the command-line entry point becomes
+`scipic-generate-epoch2d`.
+
+This development version includes the July 2026 implementation and physics
+audit:
+safer 2D focal normalisation, rejection of the invalid high-level Kirchhoff
+path, corrected regular radial and multimode Gauss--Laguerre fields, stable
+high-order Zernikes, carrier-aware diagnostics, time-grid validation,
+stronger phase-topology reporting, and more defensive solver/export APIs.
+See [CHANGELOG.md](CHANGELOG.md) for migration details and
+[`docs/validation.md`](docs/validation.md) for public validation guidance.
+
+This branch has not been published as a tagged 2.x release. For the exact code
+used to generate the documented EPOCH2D campaign profiles, use
+[`v1.0.0`](https://github.com/ZheyuanChen/SCiPIC/releases/tag/v1.0.0).
+
+Existing EPOCH campaigns should retain their generated, hash-pinned profile
+files rather than regenerate inputs merely to change package version.
 
 The code uses one complex convention throughout:
 
@@ -49,6 +55,10 @@ python -m venv .venv
 .venv/bin/python paper_benchmark_3d.py --suite
 .venv/bin/python paper_benchmark_3d.py --convergence --mirror OAP90 --polarisation radial
 ```
+
+The import package is `scipic` and the profile-generation command is
+`scipic-generate-epoch2d`. Releases published under the former SCPIC name used
+the `scpic` import path; update existing scripts when moving to SCiPIC.
 
 Install `'.[dev,mpi]'` instead when using the optional mpi4py observation-domain
 workflow. CuPy remains a separate installation because it must match the local
@@ -76,7 +86,7 @@ by EPOCH. The command defaults match the 800 nm, f/2, 24 µm-focus campaign
 geometry:
 
 ```bash
-.venv/bin/scpic-generate-epoch2d \
+.venv/bin/scipic-generate-epoch2d \
   --output epoch2d_pulse \
   --tau-fwhm-fs 60 \
   --workers 4
@@ -89,19 +99,17 @@ an EPOCH `+x`/`x_min` laser, generation time, phase diagnostics, direct carrier
 focus and hashes.
 
 The 2D model is a parabolic-cylinder TM reduction, not a slice of a circular
-3D OAP. Its exported tangential field maps as `E_y_epoch=E_z_scpic`; EPOCH's
+3D OAP. Its exported tangential field maps as `E_y_epoch=E_z_scipic`; EPOCH's
 `simple_laser` boundary still reconstructs rather than directly imposes the
 longitudinal field. Every new campaign therefore needs a paired vacuum
 calibration and grid-convergence test before production.
-
-![SCiPIC 2D TM f/2 profile workflow](docs/figures/2d_f2_workflow.svg)
 
 ## 3D example
 
 ```python
 import numpy as np
 
-from scpic import (
+from scipic import (
     LinearPolarisedSuperGaussian3D,
     ParabolicMirror3D,
     ZernikeWavefront,
@@ -149,7 +157,8 @@ incident = LinearPolarisedSuperGaussian3D.from_intensity_fwhm(
 (16)--(17) of Vallières *et al.*, including its longitudinal electric field
 and frequency-dependent energy normalisation. The older
 `RadiallyPolarisedSuperGaussian3D` remains available as a deliberately simpler
-transverse radial envelope; it is not the paper's TM01 model. Any callable
+regular transverse radial envelope proportional to
+\((r/w_0)\exp[-(r/w_0)^p]\); it is not the paper's TM01 model. Any callable
 returning one finite OPD value per point can replace `ZernikeWavefront`,
 allowing measured maps to be interpolated onto the mirror.
 
@@ -161,7 +170,7 @@ exact Jacobian explicitly. Spectral phase may be a scalar, an array, or a
 callable of angular frequency:
 
 ```python
-from scpic import SuperGaussianSpectrum
+from scipic import SuperGaussianSpectrum
 
 spectrum = SuperGaussianSpectrum.from_wavelength_bandwidth(
     central_wavelength=800e-9,
@@ -187,7 +196,7 @@ constructors for the chromatic tilt, curvature, and trefoil phases in Jolly
 ```python
 import numpy as np
 
-from scpic import ChromaticZernikePhase, TM01RadiallyPolarisedBeam3D
+from scipic import ChromaticZernikePhase, TM01RadiallyPolarisedBeam3D
 
 omega0 = 2 * np.pi * 299_792_458.0 / 800e-9
 stc = ChromaticZernikePhase.jolly_angular_dispersion(
@@ -211,9 +220,10 @@ which remains a fixed physical path map in metres. See
 including curvature and the longitudinal electric field. It reduces exactly
 to `TM01RadiallyPolarisedBeam3D` at its waist. The complementary
 `ParaxialGaussLaguerreBeam3D` accepts an axisymmetric set of radial
-Gauss--Laguerre coefficients for a linearly polarised, well-collimated beam.
-The latter is a paraxial upstream model and deliberately does not claim
-high-order longitudinal corrections.
+Gauss--Laguerre coefficients for a linearly polarised, well-collimated beam,
+with the required mode-dependent Gouy phase. The latter is a paraxial
+upstream model and deliberately does not claim high-order longitudinal
+corrections.
 
 ## Memory-bounded propagation and convergence
 
@@ -233,7 +243,7 @@ An mpi4py communicator can be supplied without changing the numerical kernel:
 
 ```python
 from mpi4py import MPI
-from scpic import iter_broadband_field_chunks
+from scipic import iter_broadband_field_chunks
 
 for chunk in iter_broadband_field_chunks(
     observations,
@@ -297,13 +307,17 @@ the tested reference implementation.
 
 | Document | Purpose |
 |---|---|
+| [`2D_f2_walkthrough.md`](2D_f2_walkthrough.md) | Physics and source trace for the campaign 2D f/2 profile |
 | [`docs/index.md`](docs/index.md) | Documentation map and release status |
 | [`docs/user_guide.md`](docs/user_guide.md) | End-to-end optical and EPOCH workflow |
 | [`docs/validation.md`](docs/validation.md) | Convergence, Maxwell, energy, paper, and EPOCH acceptance |
 | [`docs/api_reference.md`](docs/api_reference.md) | Public classes, functions, shapes, and return values |
 | [`docs/methodology_3d.md`](docs/methodology_3d.md) | Equations and benchmark evidence |
 | [`docs/space_time_couplings.md`](docs/space_time_couplings.md) | Chromatic Zernike phase and Jolly et al. STCs |
+| [`2D_f2_walkthrough.md`](2D_f2_walkthrough.md) | Detailed campaign geometry and EPOCH2D code path |
 | [`epoch_tests/README.md`](epoch_tests/README.md) | Local EPOCH2D and EPOCH3D integration tests |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history and migration notes |
+| [`CITATION.cff`](CITATION.cff) | Software citation metadata |
 
 The most important remaining scientific development is a full-vector interior
 current-sheet injector inside EPOCH. It is not a missing optical-solver feature:
@@ -335,7 +349,9 @@ EPOCH deck. If the temporal envelope is already present in the file, omit
 `t_profile`; otherwise EPOCH multiplies the two envelopes.
 
 For strongly coupled fields, `epoch_phase_diagnostics()` detects resolved
-phase-winding cells that cannot be removed by ordinary scalar unwrapping.
+phase-winding cells and enclosed low-amplitude regions that can hide a
+grid-centred vortex. Gate production use on `has_phase_topology_risk`; these
+features cannot be removed by ordinary scalar unwrapping.
 
 Three EPOCH2D and three EPOCH3D workstation-sized cases cover array ordering,
 sign-sensitive phase gradients and complete SCiPIC focus paths. See
@@ -354,11 +370,12 @@ the boundary reproduces every component of the Stratton--Chu solution. An
 interior current-sheet laser antenna remains the likely route if that error is
 unacceptable for production simulations.
 
-## Licence and citation
+## Licence
 
-SCiPIC is released under the [BSD 3-Clause License](LICENSE). If SCiPIC
-contributes to published research, please cite the archived software release;
-human- and machine-readable citation metadata are provided in
-[`CITATION.cff`](CITATION.cff). The legacy `scpic` package name is retained in
-this release solely for reproducibility and does not change the project name
-used in the citation.
+SCiPIC is open-source software distributed under the
+[BSD 3-Clause License](LICENSE). Copyright (c) 2026 Zheyuan Chen.
+
+The licence permits academic, commercial and general use, modification and
+redistribution subject to its conditions. Research users are asked to cite the
+software using [CITATION.cff](CITATION.cff); citation is a scholarly request,
+not an additional licence restriction.

@@ -118,9 +118,9 @@ def check_phase_tilt():
     print(f"phase_tilt_3d: Poynting angles y={angle_y:.2f}°, z={angle_z:.2f}°")
 
 
-def check_scpic_focus():
+def check_scipic_focus():
     """Compare both EPOCH focal widths with the direct 3D references."""
-    case = "scpic_focus_3d"
+    case = "scipic_focus_3d"
     metadata = _metadata(case)
     candidates = []
     for dump in _dumps(case):
@@ -138,8 +138,8 @@ def check_scpic_focus():
     assert error_y < 0.35
     assert error_z < 0.35
     print(
-        f"scpic_focus_3d: EPOCH FWHM y={fwhm_y * 1e6:.3f} µm, "
-        f"z={fwhm_z * 1e6:.3f} µm; SCPIC references "
+        f"scipic_focus_3d: EPOCH FWHM y={fwhm_y * 1e6:.3f} µm, "
+        f"z={fwhm_z * 1e6:.3f} µm; SCiPIC references "
         f"{metadata['expected_y_fwhm_m'] * 1e6:.3f}, "
         f"{metadata['expected_z_fwhm_m'] * 1e6:.3f} µm"
     )
@@ -149,7 +149,7 @@ def main():
     """Run all EPOCH3D output checks."""
     check_static_gaussian()
     check_phase_tilt()
-    check_scpic_focus()
+    check_scipic_focus()
 
 
 if __name__ == "__main__":

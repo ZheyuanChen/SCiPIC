@@ -49,7 +49,7 @@ class ParabolicMirror2D:
 
         The returned tuple is ``(x, z, nx, nz, dl, x_center)``. The normal
         points towards the incident half-space, matching the sign convention
-        in :func:`scpic.evaluate_SC_2D`. ``dl`` already contains the endpoint
+        in :func:`scipic.evaluate_SC_2D`. ``dl`` already contains the endpoint
         half-weights and must not be weighted again by the caller.
         """
         if num_points < 2:

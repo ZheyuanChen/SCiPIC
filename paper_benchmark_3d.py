@@ -11,14 +11,14 @@ from pathlib import Path
 
 import numpy as np
 
-from scpic.fields import (
+from scipic.fields import (
     C,
     LinearPolarisedSuperGaussian3D,
     TM01RadiallyPolarisedBeam3D,
 )
-from scpic.broadband import propagate_broadband_3d
-from scpic.mirrors import ParabolicMirror3D
-from scpic.pulse import (
+from scipic.broadband import propagate_broadband_3d
+from scipic.mirrors import ParabolicMirror3D
+from scipic.pulse import (
     SuperGaussianSpectrum,
     electric_intensity,
 )
@@ -343,6 +343,7 @@ def main():
     serialised = json.dumps(results, indent=2)
     print(serialised)
     if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(serialised + "\n")
 
 

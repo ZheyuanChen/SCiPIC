@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.integrate import trapezoid
 
-from scpic import (
+from scipic import (
     FiniteRayleighTM01Beam3D,
     LinearPolarisedSuperGaussian3D,
     ParabolicMirror3D,
@@ -22,8 +22,8 @@ from scpic import (
     surface_quadrature_convergence,
     time_domain_maxwell_residuals,
 )
-from scpic.fields import C
-from scpic.solvers import evaluate_SC_3D
+from scipic.fields import C
+from scipic.solvers import evaluate_SC_3D
 
 EPSILON_0 = 8.854_187_8128e-12
 
@@ -149,6 +149,33 @@ def test_gauss_laguerre_effective_area_and_power_are_conserved():
     assert numerical_areas[1] == pytest.approx(field.effective_area, rel=2e-6)
 
 
+def test_gauss_laguerre_modes_carry_mode_dependent_gouy_phase():
+    wavelength = 1e-6
+    w0 = 8e-6
+    radial_mode = 2
+    field = ParaxialGaussLaguerreBeam3D(
+        w0,
+        {radial_mode: 1.0},
+        wavelength=wavelength,
+    )
+    k = 2 * np.pi / wavelength
+    rayleigh_range = k * w0**2 / 2
+    points = np.array(
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -rayleigh_range],
+        ]
+    )
+    electric, _ = field.fields(points)
+    propagated_ratio = (
+        electric[1, 0] / electric[0, 0] * np.sqrt(2) * np.exp(-1j * k * rayleigh_range)
+    )
+    assert propagated_ratio == pytest.approx(
+        np.exp(-1j * (2 * radial_mode + 1) * np.pi / 4),
+        abs=2e-12,
+    )
+
+
 def test_fourmaux_transmission_parabola_geometry_matches_paper():
     mirror = ParabolicMirror3D.fourmaux_tp_2025()
     assert mirror.f0 == pytest.approx(5.65e-3)
@@ -186,6 +213,46 @@ def test_time_domain_maxwell_residuals_for_sampled_plane_wave():
     assert residuals.divergence_b < 1e-13
     assert residuals.faraday < 0.003
     assert residuals.ampere < 0.003
+
+
+def test_time_domain_maxwell_residuals_accept_carrier_referenced_envelopes():
+    wavelength = 1.0
+    k = 2 * np.pi / wavelength
+    omega = k * C
+    x = np.linspace(-0.1, 0.1, 5)
+    y = np.linspace(-0.1, 0.1, 5)
+    z = np.linspace(-0.25, 0.25, 41)
+    times = np.linspace(-0.25 / C, 0.25 / C, 41)
+    spatial_phase = np.exp(1j * k * z)[None, None, None, :]
+    envelope = np.broadcast_to(
+        spatial_phase,
+        (len(times), len(x), len(y), len(z)),
+    )
+    electric = np.zeros((*envelope.shape, 3), dtype=complex)
+    magnetic = np.zeros_like(electric)
+    electric[..., 0] = envelope
+    magnetic[..., 1] = envelope / C
+
+    uncorrected = time_domain_maxwell_residuals(
+        electric,
+        magnetic,
+        times,
+        (x, y, z),
+        omega,
+    )
+    corrected = time_domain_maxwell_residuals(
+        electric,
+        magnetic,
+        times,
+        (x, y, z),
+        omega,
+        carrier_angular_frequency=omega,
+    )
+
+    assert uncorrected.faraday > 0.9
+    assert uncorrected.ampere > 0.9
+    assert corrected.faraday < 0.003
+    assert corrected.ampere < 0.003
 
 
 def test_energy_and_flux_integrals_have_correct_phasor_factors():

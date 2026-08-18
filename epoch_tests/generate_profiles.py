@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from scpic.export import export_epoch_profile
-from scpic.fields import IncidentFieldTM, electric_from_magnetic_tm
-from scpic.mirrors import ParabolicMirror2D
-from scpic.solvers import evaluate_SC_2D
+from scipic.export import export_epoch_profile
+from scipic.fields import IncidentFieldTM, electric_from_magnetic_tm
+from scipic.mirrors import ParabolicMirror2D
+from scipic.solvers import evaluate_SC_2D
 
 
 def _write(case_dir, field, y, **export_kwargs):
@@ -39,7 +39,7 @@ def generate_phase_ramp(case_dir):
     _write(case_dir, field, y)
 
 
-def generate_scpic_focus(case_dir):
+def generate_scipic_focus(case_dir):
     """Write the tangential field five micrometres before the 2D OAP focus."""
     wavelength = 1e-6
     k = 2 * np.pi / wavelength
@@ -66,7 +66,7 @@ def generate_scpic_focus(case_dir):
 GENERATORS = {
     "static_gaussian": generate_static_gaussian,
     "phase_ramp": generate_phase_ramp,
-    "scpic_focus": generate_scpic_focus,
+    "scipic_focus": generate_scipic_focus,
 }
 
 

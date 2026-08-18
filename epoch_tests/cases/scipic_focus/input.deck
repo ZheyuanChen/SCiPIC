@@ -17,7 +17,7 @@ begin:boundaries
 end:boundaries
 
 begin:laser
-  # SCPIC's focused field propagates towards -x from the OAP90.
+  # SCiPIC's focused field propagates towards -x from the OAP90.
   boundary = x_max
   intensity_w_cm2 = 1e16
   lambda = 1 * micron

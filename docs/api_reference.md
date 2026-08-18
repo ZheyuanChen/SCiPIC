@@ -1,6 +1,6 @@
 # Public API reference
 
-This reference summarises the objects exported from `scpic`. Detailed
+This reference summarises the objects exported from `scipic`. Detailed
 mathematics and workflows are in [methodology_3d.md](methodology_3d.md) and
 [user_guide.md](user_guide.md).
 
@@ -78,8 +78,9 @@ Useful members:
 
 ### `RadiallyPolarisedSuperGaussian3D`
 
-Simplified transverse radial envelope. Its electric field is set to zero on
-the axis. It is not the Vallières TM01 field.
+Simplified, continuous transverse radial envelope proportional to
+\((r/w_0)\exp[-(r/w_0)^p]\). Its electric field vanishes linearly on the
+axis. It is not the Vallières TM01 field.
 
 ### `TM01RadiallyPolarisedBeam3D`
 
@@ -100,6 +101,7 @@ paraxial beam.
 
 - `mode_coefficients` may be a sequence or `{n: complex_coefficient}` mapping;
 - `effective_area` uses radial-mode orthogonality;
+- radial mode `n` carries the required \((2n+1)\) Gouy phase;
 - azimuthal modes are not implemented.
 
 ### `IncidentFieldTM`
@@ -254,8 +256,15 @@ shape is `(n_t,n_x,n_z,2)` for `(Ex,Ez)` and magnetic shape is
 
 - `reference_point` and `reference_step`;
 - `reference_normalisation="none"`, `"phase"`, or `"complex"`;
+- `reference_electric_projection=(0,1)` for the selected `(E_x,E_z)`
+  projection and `reference_minimum_fraction=1e-8` as its conditioning guard;
 - `envelope_peak_time` with `carrier_angular_frequency`;
 - `num_surface_points`, `solver_chunk_size`, and shared-memory `workers`.
+
+This high-level routine supplies incident fields to the PEC physical-optics
+model. It rejects `boundary_model="kirchhoff"`, which requires independently
+known total boundary values. Time samples are checked automatically against
+the full carrier or carrier-envelope Nyquist limit.
 
 ### `generate_epoch2d_oap_pulse(directory, **options)`
 
@@ -325,6 +334,9 @@ Input shape: `(nx, ny, nz, 3)`.
 ### `time_domain_maxwell_residuals(...)`
 
 Input shape: `(nt, nx, ny, nz, 3)`.
+For carrier-referenced complex envelopes, pass
+`carrier_angular_frequency=omega_c`; the diagnostic then includes the
+otherwise missing carrier derivative terms.
 
 Both return `MaxwellResiduals` with:
 
@@ -370,11 +382,15 @@ Returns `EpochPhaseDiagnostics`:
 - `low_amplitude_fraction`
 - `maximum_reliable_phase_step`
 - `winding_cell_count`
+- `interior_low_amplitude_component_count`
 - `has_phase_singularity`
+- `has_phase_topology_risk`
 
 Phase steps and winding cells touching samples below the relative amplitude
-floor are excluded. A nonzero winding count indicates a topological phase
-singularity that ordinary unwrapping cannot remove.
+floor are excluded. A nonzero winding count confirms a topological phase
+singularity that ordinary unwrapping cannot remove. An enclosed low-amplitude
+component can hide a grid-centred singularity, so production export should
+gate on `has_phase_topology_risk`, not only `has_phase_singularity`.
 
 ### `export_epoch_profile(directory, field, **options)`
 
@@ -391,8 +407,14 @@ Options:
 - `field_scale`
 - `phase_reference`
 - `unwrap_phase`
+- `phase_amplitude_floor`
 - `amplitude_filename`
 - `phase_filename`
+
+Each output stream is staged and atomically replaced only after the complete
+file has been written. Amplitude and phase paths must be distinct; installing
+the pair and any campaign manifest as one atomic bundle remains a workflow
+responsibility.
 
 `export_field_binary()` is a compatibility wrapper. `export_all_fields()`
 intentionally rejects the obsolete volume-field interface.

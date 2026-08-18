@@ -111,14 +111,21 @@ def iter_broadband_field_chunks(
     """
     observation_points = np.asarray(observation_points, dtype=float)
     times = np.atleast_1d(np.asarray(times, dtype=float))
-    if observation_points.ndim != 2 or observation_points.shape[1] != 3:
-        raise ValueError("observation_points must have shape (n, 3)")
+    if (
+        observation_points.ndim != 2
+        or observation_points.shape[1] != 3
+        or np.any(~np.isfinite(observation_points))
+    ):
+        raise ValueError("observation_points must be a finite array with shape (n, 3)")
     if times.ndim != 1 or np.any(~np.isfinite(times)):
         raise ValueError("times must be a finite one-dimensional array")
     if carrier_angular_frequency is not None:
         carrier_angular_frequency = float(carrier_angular_frequency)
         if not np.isfinite(carrier_angular_frequency) or carrier_angular_frequency <= 0:
             raise ValueError("carrier_angular_frequency must be positive and finite")
+        spectrum.validate_envelope_time_samples(times, carrier_angular_frequency)
+    else:
+        spectrum.validate_time_samples(times)
     if (
         not isinstance(observation_chunk_size, (int, np.integer))
         or observation_chunk_size < 1
@@ -216,7 +223,21 @@ def iter_broadband_field_chunks(
         )
 
 
-def propagate_broadband_3d(*args, **kwargs):
+def propagate_broadband_3d(
+    observation_points,
+    surface,
+    incident,
+    spectrum,
+    times,
+    *,
+    effective_area=None,
+    propagation_phase=0.0,
+    carrier_angular_frequency=None,
+    observation_chunk_size=64,
+    contours=(),
+    communicator=None,
+    solver_options=None,
+):
     """Collect local chunks from :func:`iter_broadband_field_chunks`.
 
     In serial the result spans every observation. Under MPI it contains only
@@ -224,17 +245,29 @@ def propagate_broadband_3d(*args, **kwargs):
     and ``stop``. Use the iterator directly when even that local result should
     be streamed to disk rather than retained.
     """
-    chunks = list(iter_broadband_field_chunks(*args, **kwargs))
+    observation_points = np.asarray(observation_points, dtype=float)
+    times = np.atleast_1d(np.asarray(times, dtype=float))
+    chunks = list(
+        iter_broadband_field_chunks(
+            observation_points,
+            surface,
+            incident,
+            spectrum,
+            times,
+            effective_area=effective_area,
+            propagation_phase=propagation_phase,
+            carrier_angular_frequency=carrier_angular_frequency,
+            observation_chunk_size=observation_chunk_size,
+            contours=contours,
+            communicator=communicator,
+            solver_options=solver_options,
+        )
+    )
     if chunks:
         start, stop = chunks[0].start, chunks[-1].stop
         electric = np.concatenate([chunk.electric for chunk in chunks], axis=1)
         magnetic = np.concatenate([chunk.magnetic for chunk in chunks], axis=1)
     else:
-        times = np.atleast_1d(np.asarray(args[4] if len(args) > 4 else kwargs["times"]))
-        observation_points = np.asarray(
-            args[0] if args else kwargs["observation_points"]
-        )
-        communicator = kwargs.get("communicator")
         if communicator is None:
             local = observation_partition(len(observation_points))
         else:

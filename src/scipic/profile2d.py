@@ -27,8 +27,8 @@ class BroadbandPropagation2DResult:
 
     ``electric`` has shape ``(n_t, n_x, n_z, 2)`` with components
     ``(E_x, E_z)``. ``magnetic`` has shape ``(n_t, n_x, n_z)`` and stores
-    ``B_y``. Under the campaign mapping ``x_epoch = focus_x - x_scpic`` and
-    ``y_epoch = z_scpic``, the corresponding EPOCH fields are
+    ``B_y``. Under the campaign mapping ``x_epoch = focus_x - x_scipic`` and
+    ``y_epoch = z_scipic``, the corresponding EPOCH fields are
     ``E_x_epoch=-E_x``, ``E_y_epoch=E_z`` and ``B_z_epoch=B_y``.
     """
 
@@ -138,7 +138,7 @@ def _solve_unit_frequency(
     electric_x, electric_z = electric_from_magnetic_tm(magnetic, x, z, k)
     electric = np.stack((electric_x, electric_z), axis=-1)
 
-    reference_value = None
+    reference_electric = None
     if reference_grid is not None:
         x_reference, z_reference = reference_grid
         X_reference, Z_reference = np.meshgrid(x_reference, z_reference, indexing="ij")
@@ -156,14 +156,20 @@ def _solve_unit_frequency(
             boundary_model=boundary_model,
             chunk_size=solver_chunk_size,
         ).reshape(X_reference.shape)
-        _, electric_z_reference = electric_from_magnetic_tm(
+        electric_x_reference, electric_z_reference = electric_from_magnetic_tm(
             magnetic_reference,
             x_reference,
             z_reference,
             k,
         )
-        reference_value = electric_z_reference[1, 1]
-    return electric, magnetic, reference_value
+        reference_electric = np.array(
+            (
+                electric_x_reference[1, 1],
+                electric_z_reference[1, 1],
+            ),
+            dtype=complex,
+        )
+    return electric, magnetic, reference_electric
 
 
 def propagate_broadband_2d(
@@ -182,6 +188,8 @@ def propagate_broadband_2d(
     reference_point=None,
     reference_step=None,
     reference_normalisation="none",
+    reference_electric_projection=(0.0, 1.0),
+    reference_minimum_fraction=1e-8,
     boundary_model="pec_physical_optics",
     solver_chunk_size=64,
     workers=1,
@@ -192,12 +200,15 @@ def propagate_broadband_2d(
     from ``B_y`` requires spatial derivatives. The input spectrum supplies the
     desired positive-frequency component amplitudes.
 
-    ``reference_normalisation='complex'`` makes the reference-point ``E_z``
-    spectrum exactly equal to the requested spectrum. This is the appropriate
-    mode when a transform-limited duration is defined at the focus and the
-    required upstream spectrum is to be inferred. ``'phase'`` removes only the
-    reference phase, retaining the mirror's spectral amplitude response.
-    ``'none'`` propagates the supplied upstream spectrum unchanged.
+    ``reference_normalisation='complex'`` makes the selected reference-point
+    electric projection exactly equal to the requested spectrum.  The
+    projection is ``(E_x, E_z) dot reference_electric_projection`` and
+    defaults to ``E_z`` for the OAP90 campaign geometry.  A projection whose
+    magnitude is less than ``reference_minimum_fraction`` of the complete
+    local electric field is rejected rather than inverted.  ``'phase'``
+    removes only the selected reference phase, retaining the mirror's
+    spectral amplitude response.  ``'none'`` propagates the supplied upstream
+    spectrum unchanged.
 
     ``envelope_peak_time`` adds the linear spectral phase required for the
     reference pulse to peak at that time. With a focus reference, propagation
@@ -214,6 +225,14 @@ def propagate_broadband_2d(
         raise TypeError("mirror must be a ParabolicMirror2D")
     if not isinstance(incident, IncidentFieldTM):
         raise TypeError("incident must be an IncidentFieldTM")
+    if boundary_model != "pec_physical_optics":
+        if boundary_model == "kirchhoff":
+            raise ValueError(
+                "propagate_broadband_2d cannot use boundary_model='kirchhoff': "
+                "that representation requires independently known total "
+                "boundary fields, not the incident fields available here"
+            )
+        raise ValueError("boundary_model must be 'pec_physical_optics'")
     if not isinstance(num_surface_points, (int, np.integer)) or num_surface_points < 2:
         raise ValueError("num_surface_points must be an integer of at least two")
     if not isinstance(workers, (int, np.integer)) or workers < 1:
@@ -226,6 +245,29 @@ def propagate_broadband_2d(
         raise ValueError("reference_point is required for reference normalisation")
     if reference_point is not None and reference_step is None:
         raise ValueError("reference_step is required with reference_point")
+    reference_electric_projection = np.asarray(
+        reference_electric_projection,
+        dtype=complex,
+    )
+    if (
+        reference_electric_projection.shape != (2,)
+        or np.any(~np.isfinite(reference_electric_projection))
+        or np.linalg.norm(reference_electric_projection) == 0
+    ):
+        raise ValueError(
+            "reference_electric_projection must be a finite, non-zero "
+            "(E_x, E_z) vector"
+        )
+    reference_electric_projection = reference_electric_projection / np.linalg.norm(
+        reference_electric_projection
+    )
+    reference_minimum_fraction = float(reference_minimum_fraction)
+    if (
+        not np.isfinite(reference_minimum_fraction)
+        or reference_minimum_fraction <= 0
+        or reference_minimum_fraction > 1
+    ):
+        raise ValueError("reference_minimum_fraction must satisfy 0 < value <= 1")
     if envelope_peak_time is not None:
         envelope_peak_time = float(envelope_peak_time)
         if not np.isfinite(envelope_peak_time):
@@ -237,6 +279,9 @@ def propagate_broadband_2d(
         carrier_angular_frequency = float(carrier_angular_frequency)
         if not np.isfinite(carrier_angular_frequency) or carrier_angular_frequency <= 0:
             raise ValueError("carrier_angular_frequency must be positive and finite")
+        spectrum.validate_envelope_time_samples(times, carrier_angular_frequency)
+    else:
+        spectrum.validate_time_samples(times)
 
     mirror_surface = mirror.get_surface(int(num_surface_points))
     reference_grid = (
@@ -274,17 +319,35 @@ def propagate_broadband_2d(
     references = [item[2] for item in solved]
     scales = component_coefficients * np.exp(1j * additional_phase)
     if reference_normalisation != "none":
-        references = np.asarray(references, dtype=complex)
-        threshold = np.finfo(float).eps * np.max(np.abs(references))
-        if np.any(np.abs(references) <= threshold):
-            raise ValueError("reference E_z is zero or numerically unresolved")
+        reference_vectors = np.asarray(references, dtype=complex)
+        reference_norms = np.linalg.norm(reference_vectors, axis=1)
+        references = reference_vectors @ np.conjugate(reference_electric_projection)
+        fractions = np.divide(
+            np.abs(references),
+            reference_norms,
+            out=np.zeros_like(reference_norms),
+            where=reference_norms > 0,
+        )
+        if (
+            np.any(~np.isfinite(reference_vectors))
+            or np.any(~np.isfinite(fractions))
+            or np.any(fractions < reference_minimum_fraction)
+        ):
+            minimum_resolved = float(np.min(fractions))
+            raise ValueError(
+                "the selected reference electric projection is zero or "
+                "ill-conditioned relative to the local electric field "
+                f"(minimum fraction {minimum_resolved:.3e}, required "
+                f"{reference_minimum_fraction:.3e}); choose a projection "
+                "aligned with a non-zero focal component"
+            )
         if reference_normalisation == "phase":
             # Remove the focal spectral phase but retain the mirror's
             # frequency-dependent gain.
             scales *= np.exp(-1j * np.angle(references))
         else:
             # Invert the complete complex response. After multiplication the
-            # reference E_z coefficients equal component_coefficients.
+            # selected reference coefficients equal component_coefficients.
             scales /= references
     if envelope_peak_time is not None:
         # With exp[-i(omega-omega_c)t], a positive spectral slope delays the
@@ -385,7 +448,7 @@ def generate_epoch2d_oap_pulse(
 
     The OAP90 result propagates along SCiPIC ``-x``. The exported tangential
     component uses the right-handed coordinate transformation
-    ``x_epoch=focus_x-x_scpic`` and ``y_epoch=z_scpic``; it therefore injects
+    ``x_epoch=focus_x-x_scipic`` and ``y_epoch=z_scipic``; it therefore injects
     along EPOCH ``+x`` from ``x_min`` without conjugating the phasor.
 
     The Gaussian duration is imposed at the intended focus through complex
@@ -529,14 +592,14 @@ def generate_epoch2d_oap_pulse(
     )
     elapsed = time.perf_counter() - start
     try:
-        package_version = importlib.metadata.version("scpic")
+        package_version = importlib.metadata.version("scipic")
     except importlib.metadata.PackageNotFoundError:
         package_version = "local/uninstalled"
 
     files = (exported.amplitude_file, exported.phase_file)
     manifest = {
-        "generator": "scpic.generate_epoch2d_oap_pulse",
-        "scpic_version": package_version,
+        "generator": "scipic.generate_epoch2d_oap_pulse",
+        "scipic_version": package_version,
         "profile_model": (
             "frequency-resolved 2D TM physical-optics OAP90; Gaussian focus "
             "spectrum; transformed to EPOCH +x slab geometry"
@@ -573,13 +636,16 @@ def generate_epoch2d_oap_pulse(
             "angular_frequency_fwhm_rad_per_s": spectrum.angular_frequency_fwhm,
             "delta_omega_rad_per_s": spectrum.delta_omega,
             "period_s": spectrum.period,
-            "reference_normalisation": "complex E_z at SCPIC focus (0, 0)",
+            "reference_normalisation": (
+                "complex E_z projection [0, 1] at SCiPIC focus (0, 0); "
+                "minimum component fraction 1e-8"
+            ),
         },
         "orientation": {
-            "scpic_propagation": "-x",
+            "scipic_propagation": "-x",
             "epoch_propagation": "+x from x_min",
-            "coordinate_map": "x_epoch=focus_x-x_scpic; y_epoch=z_scpic",
-            "component_map": "E_y_epoch=E_z_scpic; E_x_epoch=-E_x_scpic; B_z_epoch=B_y_scpic",
+            "coordinate_map": "x_epoch=focus_x-x_scipic; y_epoch=z_scipic",
+            "component_map": "E_y_epoch=E_z_scipic; E_x_epoch=-E_x_scipic; B_z_epoch=B_y_scipic",
         },
         "profile_diagnostics": {
             "boundary_peak_time_realised_s": float(times[peak_time_index]),
@@ -596,11 +662,15 @@ def generate_epoch2d_oap_pulse(
                 diagnostics.maximum_reliable_phase_step
             ),
             "phase_winding_cell_count": diagnostics.winding_cell_count,
+            "interior_low_amplitude_component_count": (
+                diagnostics.interior_low_amplitude_component_count
+            ),
+            "has_phase_topology_risk": diagnostics.has_phase_topology_risk,
             "phase_diagnostic_amplitude_floor": 1e-6,
             "maximum_stored_phase_step_by_axis_rad": stored_phase_steps,
             "arbitrary_field_scale": exported.field_scale,
         },
-        "direct_scpic_reference": {
+        "direct_scipic_reference": {
             "carrier_focus_intensity_fwhm_m": carrier_focus_intensity_fwhm,
             "carrier_focus_1e_field_waist_m": carrier_focus_waist,
             "carrier_focus_peak_longitudinal_to_transverse_ratio": (
@@ -617,7 +687,7 @@ def generate_epoch2d_oap_pulse(
         "normalisation_warning": (
             "The files carry normalised shape only. Do not reuse a LASY "
             "focus-to-boundary intensity correction without an EPOCH vacuum "
-            "calibration of this SCPIC profile family."
+            "calibration of this SCiPIC profile family."
         ),
         "generation_seconds": elapsed,
         "files": {

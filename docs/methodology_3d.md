@@ -95,8 +95,9 @@ field vanishes continuously on axis and the longitudinal component is
 retained. The longitudinal-flux effective area relative to \(E_{0,n}\) is
 \(A_{\mathrm{eff},n}=\pi/k_n^2\), so broadband component normalisation accepts
 one effective area per frequency. `RadiallyPolarisedSuperGaussian3D` is kept
-as a reduced transverse-envelope model, but must not be used to claim a
-reproduction of the paper's TM01 cases.
+as a reduced transverse-envelope model proportional to
+\((r/w_0)\exp[-(r/w_0)^p]\), so it remains continuous on axis, but it must not
+be used to claim a reproduction of the paper's TM01 cases.
 
 All incident-field classes accept `wavefront_opd(points)`, expressed in
 metres. A spectral component of wavenumber (k_n) receives the phase
@@ -104,7 +105,16 @@ metres. A spectral component of wavenumber (k_n) receives the phase
 consistent across the bandwidth. `ZernikeWavefront` supplies orthonormal
 OSA/ANSI modes on a user-defined pupil: coefficients are RMS OPD in metres,
 positive azimuthal index uses cosine dependence, and negative index uses sine
-dependence. An arbitrary callable can instead interpolate measured data.
+dependence. That RMS interpretation applies to the complete disk; disk
+Zernikes restricted to a TP annulus are no longer orthogonal. An arbitrary
+callable can instead interpolate measured data.
+
+The phase-screen interfaces retain the incident model's nominal propagation
+direction and construct \(\mathbf B=\hat{\mathbf d}\times\mathbf E/c\).
+Consequently, they are a controlled approximation only while transverse
+phase gradients imply small local ray angles. A rapidly varying OPD or STC
+map is not automatically converted into a Maxwell-consistent pair of
+incident \(\mathbf E,\mathbf B\) fields.
 
 For a radially polarised Gaussian whose waist is not on the mirror,
 `FiniteRayleighTM01Beam3D` retains Dumont *et al.*'s complex beam parameter
@@ -115,10 +125,12 @@ $$
 
 where \(s\) increases along the propagation direction. Its radial and
 longitudinal fields reduce exactly to `TM01RadiallyPolarisedBeam3D` at
-\(s=0\). `ParaxialGaussLaguerreBeam3D` implements Dumont's axisymmetric
-Gauss--Laguerre expansion for linearly polarised, well-collimated input. Its
-mode coefficients are complex and its effective area follows Laguerre
-orthogonality,
+\(s=0\). `ParaxialGaussLaguerreBeam3D` uses Dumont's axisymmetric
+Gauss--Laguerre radial basis for linearly polarised, well-collimated input.
+Each radial mode \(n\) carries the \((2n+1)\) Gouy phase required by the
+paraxial wave equation; applying one common Gouy phase to a multimode
+superposition is not a propagated Laguerre--Gaussian solution. Its mode
+coefficients are complex and its effective area follows Laguerre orthogonality,
 
 $$
 A_{\rm eff}=\frac{\pi w_0^2}{2}\sum_n|c_n|^2.
@@ -241,7 +253,9 @@ shortest relevant wavelength and actual injection plane should be used because
 the favourable parabolic phase cancellation weakens away from the focus.
 
 `time_domain_maxwell_residuals()` applies all four vacuum equations to sampled
-fields with shape `(nt,nx,ny,nz,3)`. Energy diagnostics integrate either the
+fields with shape `(nt,nx,ny,nz,3)`. A carrier-referenced complex envelope
+must supply `carrier_angular_frequency`, which restores the carrier derivative
+terms in Faraday's and Ampère's laws. Energy diagnostics integrate either the
 cycle-averaged complex-field density or instantaneous real-field density over
 a rectilinear volume, and integrate signed Poynting flux through a plane.
 Energy conservation is meaningful only after both the observation extent and

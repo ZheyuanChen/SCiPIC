@@ -130,12 +130,15 @@ def time_domain_maxwell_residuals(
     edge_order=2,
     trim=1,
     time_trim=1,
+    carrier_angular_frequency=None,
 ):
     """Evaluate source-free Maxwell residuals for a sampled broadband field.
 
     Fields must have shape ``(nt, nx, ny, nz, 3)``.  Real physical fields and
-    complex analytic fields are both accepted.  The reference frequency is
-    used only to make the four RMS residuals dimensionless.
+    complex analytic fields are both accepted.  For a complex envelope
+    defined relative to a carrier, supply ``carrier_angular_frequency`` so
+    that the carrier derivative terms are included.  The reference frequency
+    is used only to make the four RMS residuals dimensionless.
     """
     electric = np.asarray(electric)
     magnetic = np.asarray(magnetic)
@@ -148,12 +151,23 @@ def time_domain_maxwell_residuals(
         raise ValueError(
             "electric and magnetic must have matching shape (nt, nx, ny, nz, 3)"
         )
-    if times.ndim != 1 or len(times) != electric.shape[0]:
-        raise ValueError("times must match the leading field axis")
+    if np.any(~np.isfinite(electric)) or np.any(~np.isfinite(magnetic)):
+        raise ValueError("electric and magnetic fields must be finite")
+    if (
+        times.ndim != 1
+        or len(times) != electric.shape[0]
+        or np.any(~np.isfinite(times))
+    ):
+        raise ValueError("finite times must match the leading field axis")
     if np.any(np.diff(times) <= 0):
         raise ValueError("times must be strictly increasing")
-    if reference_angular_frequency <= 0:
-        raise ValueError("reference_angular_frequency must be positive")
+    reference_angular_frequency = float(reference_angular_frequency)
+    if not np.isfinite(reference_angular_frequency) or reference_angular_frequency <= 0:
+        raise ValueError("reference_angular_frequency must be positive and finite")
+    if carrier_angular_frequency is not None:
+        carrier_angular_frequency = float(carrier_angular_frequency)
+        if not np.isfinite(carrier_angular_frequency) or carrier_angular_frequency <= 0:
+            raise ValueError("carrier_angular_frequency must be positive and finite")
     if edge_order not in {1, 2}:
         raise ValueError("edge_order must be 1 or 2")
     if not isinstance(trim, (int, np.integer)) or trim < 0:
@@ -167,7 +181,7 @@ def time_domain_maxwell_residuals(
 
     axes = tuple(np.asarray(axis, dtype=float) for axis in coordinates)
     for dimension, (axis, size) in enumerate(zip(axes, electric.shape[1:4])):
-        if axis.ndim != 1 or len(axis) != size:
+        if axis.ndim != 1 or len(axis) != size or np.any(~np.isfinite(axis)):
             raise ValueError(
                 f"coordinate axis {dimension} does not match the field grid"
             )
@@ -218,6 +232,9 @@ def time_domain_maxwell_residuals(
     d_b_dt = np.gradient(magnetic, times, axis=0, edge_order=edge_order)
     faraday = curl_e + d_b_dt
     ampere = curl_b - d_e_dt / C**2
+    if carrier_angular_frequency is not None:
+        faraday = faraday - 1j * carrier_angular_frequency * magnetic
+        ampere = ampere + 1j * carrier_angular_frequency * electric / C**2
 
     spatial_region = tuple(
         slice(trim, -trim) if trim else slice(None) for _ in range(3)

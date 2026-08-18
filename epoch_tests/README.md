@@ -33,7 +33,7 @@ The cases form a staged validation:
    Poynting flux reconstructed from `Ex`, `Ey`, and `Bz` should point towards
    positive `y`. This is the sign-sensitive regression for the SCiPIC
    `exp(-i omega t)` to EPOCH `sin(omega t + phase)` conversion.
-3. `scpic_focus` exercises the complete OAP90 → PEC physical-optics integral →
+3. `scipic_focus` exercises the complete OAP90 → PEC physical-optics integral →
    `Ez` → EPOCH path. The physical SCiPIC `z` coordinate maps to EPOCH `y`, and
    the field is injected at `x_max` because it propagates towards `-x`. Compare
    transverse slices around `x=0` with the SCiPIC prediction. The current coarse
@@ -41,7 +41,7 @@ The cases form a staged validation:
    reports the measured discrepancy; production acceptance should be tightened
    after a grid-convergence study.
 
-With the current continuous phase export, the coarse `scpic_focus` result is
+With the current continuous phase export, the coarse `scipic_focus` result is
 1.066 µm in EPOCH versus a 0.944 µm direct SCiPIC reference, a 13.0%
 difference. The static Gaussian remains 2.121 µm with median
 `Ey/Bz = 3.0394e8 m/s`, and the phase-ramp Poynting angle remains +11.08° for
@@ -73,7 +73,7 @@ way as the 2D runner. Generated data live under `epoch_tests/runs_3d/`.
 2. `phase_tilt_3d` applies +8° and −5° transverse phase gradients. The signs
    and magnitudes of both reconstructed Poynting angles test the phasor-to-EPOCH
    conversion and 3D raw-file ordering.
-3. `scpic_focus_3d` evaluates the full vector OAP90 integral on the `x_max`
+3. `scipic_focus_3d` evaluates the full vector OAP90 integral on the `x_max`
    injection plane, exports its dominant `Ez` component, and compares the two
    focal-plane widths after EPOCH propagation with direct SCiPIC references.
 

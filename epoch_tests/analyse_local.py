@@ -82,9 +82,9 @@ def check_phase_ramp():
     print(f"phase_ramp: integrated Poynting angle={angle:.2f}° (target +10°)")
 
 
-def check_scpic_focus():
+def check_scipic_focus():
     """Compare the propagated focal waist with the direct SCiPIC reference."""
-    dumps = _dumps("scpic_focus")
+    dumps = _dumps("scipic_focus")
     planes = []
     for dump in dumps:
         x = dump["Grid/Grid_mid"].data[0]
@@ -100,8 +100,8 @@ def check_scpic_focus():
     assert 22e-15 < peak_time < 28e-15
     assert relative_error < 0.3
     print(
-        f"scpic_focus: EPOCH waist={waist * 1e6:.3f} µm, "
-        f"SCPIC reference={reference_waist * 1e6:.3f} µm, "
+        f"scipic_focus: EPOCH waist={waist * 1e6:.3f} µm, "
+        f"SCiPIC reference={reference_waist * 1e6:.3f} µm, "
         f"difference={relative_error:.1%}"
     )
 
@@ -110,7 +110,7 @@ def main():
     """Run all EPOCH2D output checks."""
     check_static_gaussian()
     check_phase_ramp()
-    check_scpic_focus()
+    check_scipic_focus()
 
 
 if __name__ == "__main__":

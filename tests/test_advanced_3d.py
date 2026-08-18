@@ -5,16 +5,16 @@ import types
 import numpy as np
 import pytest
 
-from scpic.diagnostics import maxwell_residuals
-from scpic.fields import (
+from scipic.diagnostics import maxwell_residuals
+from scipic.fields import (
     C,
     LinearPolarisedSuperGaussian3D,
     RadiallyPolarisedSuperGaussian3D,
     TM01RadiallyPolarisedBeam3D,
     ZernikeWavefront,
 )
-from scpic.mirrors import ParabolicMirror3D
-from scpic.solvers import evaluate_SC_3D
+from scipic.mirrors import ParabolicMirror3D
+from scipic.solvers import evaluate_SC_3D
 
 
 def test_osa_zernike_values_and_frequency_scaled_wavefront_phase():
@@ -60,6 +60,12 @@ def test_osa_zernike_values_and_frequency_scaled_wavefront_phase():
     )
     assert disk_mean_square == pytest.approx(1.0, rel=2e-14)
 
+    high_order = ZernikeWavefront(1.0, {(60, 0): 1.0})
+    assert high_order(np.array([[1.0, 0.0, 0.0]]))[0] == pytest.approx(
+        np.sqrt(61),
+        rel=2e-14,
+    )
+
 
 def test_radial_polarisation_and_magnetic_direction():
     field = RadiallyPolarisedSuperGaussian3D(w0=10.0, wavelength=1.0)
@@ -74,6 +80,17 @@ def test_radial_polarisation_and_magnetic_direction():
     assert electric[1, 1].imag == pytest.approx(0.0)
     np.testing.assert_allclose(magnetic, np.cross(field.direction, electric) / C)
     np.testing.assert_array_equal(electric[2], 0.0)
+
+    near_axis = np.array([[1e-6, 0.0, 0.0], [2e-6, 0.0, 0.0]])
+    near_electric, _ = field.fields(near_axis)
+    assert near_electric[1, 0] / near_electric[0, 0] == pytest.approx(2.0)
+
+    gaussian_radial = RadiallyPolarisedSuperGaussian3D(
+        w0=3.0,
+        wavelength=1.0,
+        spatial_order=2,
+    )
+    assert gaussian_radial.effective_area == pytest.approx(np.pi * 3.0**2 / 4)
 
 
 def test_tm01_matches_vallieres_incident_field_equations():

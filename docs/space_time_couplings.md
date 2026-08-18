@@ -36,7 +36,7 @@ Both may be present. Their phases are added.
 `ChromaticZernikePhase` uses orthonormal OSA/ANSI Zernike modes:
 
 ```python
-from scpic import ChromaticZernikePhase
+from scipic import ChromaticZernikePhase
 
 phase = ChromaticZernikePhase(
     pupil_radius=50e-3,
@@ -191,7 +191,7 @@ Sequential unwrapping cannot remove this topological obstruction.
 Before exporting a strongly coupled field, run:
 
 ```python
-from scpic import epoch_phase_diagnostics
+from scipic import epoch_phase_diagnostics
 
 diagnostics = epoch_phase_diagnostics(
     envelope,

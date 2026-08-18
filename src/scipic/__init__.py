@@ -1,5 +1,7 @@
 """Stratton--Chu preprocessing for EPOCH laser injection."""
 
+from importlib.metadata import PackageNotFoundError, version
+
 from .broadband import (
     BroadbandFieldChunk,
     BroadbandPropagationResult,
@@ -22,6 +24,7 @@ from .diagnostics import (
     time_domain_maxwell_residuals,
 )
 from .export import (
+    EpochProfileExport,
     EpochPhaseDiagnostics,
     epoch_amplitude_phase,
     epoch_phase_diagnostics,
@@ -60,7 +63,13 @@ from .profile2d import (
 )
 from .solvers import evaluate_SC_2D, evaluate_SC_3D
 
+try:
+    __version__ = version("scipic")
+except PackageNotFoundError:
+    __version__ = "0+unknown"
+
 __all__ = [
+    "__version__",
     "IncidentFieldTM",
     "ChromaticZernikePhase",
     "FiniteRayleighTM01Beam3D",
@@ -69,6 +78,7 @@ __all__ = [
     "RadiallyPolarisedSuperGaussian3D",
     "TM01RadiallyPolarisedBeam3D",
     "ZernikeWavefront",
+    "EpochProfileExport",
     "EpochPhaseDiagnostics",
     "MaxwellResiduals",
     "BroadbandFieldChunk",

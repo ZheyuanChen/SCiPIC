@@ -4,14 +4,14 @@ import numpy as np
 import pytest
 from scipy.optimize import curve_fit
 
-from scpic.export import (
+from scipic.export import (
     epoch_amplitude_phase,
     export_epoch_profile,
     export_field_binary,
 )
-from scpic.fields import C, IncidentFieldTM, electric_from_magnetic_tm
-from scpic.mirrors import ParabolicMirror2D
-from scpic.solvers import evaluate_SC_2D
+from scipic.fields import C, IncidentFieldTM, electric_from_magnetic_tm
+from scipic.mirrors import ParabolicMirror2D
+from scipic.solvers import evaluate_SC_2D
 
 
 def test_mirror_normals_and_quadrature_weights():
@@ -107,6 +107,14 @@ def test_epoch_export_is_float64_headerless_and_c_ordered(tmp_path):
     )
     assert result.field_scale == expected_scale
 
+    with pytest.raises(ValueError, match="different files"):
+        export_epoch_profile(
+            tmp_path,
+            field,
+            amplitude_filename="collision.dat",
+            phase_filename="collision.dat",
+        )
+
 
 def test_epoch_export_rejects_wrong_precision_and_undersized_scale(tmp_path):
     field = np.array([1.0 + 0.0j, 2.0 + 0.0j])
@@ -174,3 +182,28 @@ def test_generic_kirchhoff_model_requires_matching_derivative_shape():
             field.k,
             boundary_model="kirchhoff",
         )
+
+
+def test_2d_solver_coerces_lists_and_rejects_non_finite_wavenumber():
+    mirror = ParabolicMirror2D(f0=10e-6, D=5e-6)
+    x_m, z_m, nx, nz, dl, x_center = mirror.get_surface(num_points=20)
+    field = IncidentFieldTM(w0=3e-6, wavelength=1e-6)
+    by_incident = field.B_y(x_m, z_m, x_center=x_center)
+    arguments = (
+        [0.0],
+        [0.0],
+        x_m.tolist(),
+        z_m.tolist(),
+        nx.tolist(),
+        nz.tolist(),
+        dl.tolist(),
+        by_incident.tolist(),
+        np.zeros_like(by_incident).tolist(),
+    )
+
+    result = evaluate_SC_2D(*arguments, field.k)
+    assert result.shape == (1,)
+    assert np.all(np.isfinite(result))
+
+    with pytest.raises(ValueError, match="positive and finite"):
+        evaluate_SC_2D(*arguments, np.nan)

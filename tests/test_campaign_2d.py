@@ -1,8 +1,9 @@
 import json
 
 import numpy as np
+import pytest
 
-from scpic import (
+from scipic import (
     GaussianPulseSpectrum,
     IncidentFieldTM,
     ParabolicMirror2D,
@@ -11,7 +12,7 @@ from scpic import (
     propagate_broadband_2d,
     reconstruct_complex_envelope,
 )
-from scpic.fields import C
+from scipic.fields import C
 
 
 def _fwhm(samples, values):
@@ -38,6 +39,90 @@ def _small_f2_model():
     )
     incident = IncidentFieldTM(incident_radius, wavelength)
     return wavelength, mirror, incident
+
+
+def test_high_level_2d_rejects_kirchhoff_incident_boundary_data():
+    wavelength, mirror, incident = _small_f2_model()
+    spectrum = GaussianPulseSpectrum.from_intensity_fwhm(
+        central_wavelength=wavelength,
+        intensity_fwhm=30e-15,
+        n_components=3,
+    )
+    axis = np.array([-10e-9, 0.0, 10e-9])
+    with pytest.raises(ValueError, match="independently known total boundary"):
+        propagate_broadband_2d(
+            axis,
+            axis,
+            mirror,
+            incident,
+            spectrum,
+            [0.0],
+            boundary_model="kirchhoff",
+        )
+
+
+def test_reference_projection_rejects_symmetry_zero_component():
+    wavelength = 800e-9
+    mirror = ParabolicMirror2D(
+        f0=20e-6,
+        D=20e-6,
+        mirror_type="HNAP",
+    )
+    incident = IncidentFieldTM(w0=10e-6, wavelength=wavelength)
+    spectrum = GaussianPulseSpectrum.from_intensity_fwhm(
+        central_wavelength=wavelength,
+        intensity_fwhm=30e-15,
+        n_components=3,
+    )
+    axis = np.array([-10e-9, 0.0, 10e-9])
+    options = {
+        "num_surface_points": 160,
+        "reference_point": (0.0, 0.0),
+        "reference_step": 10e-9,
+        "reference_normalisation": "complex",
+    }
+
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        propagate_broadband_2d(
+            axis,
+            axis,
+            mirror,
+            incident,
+            spectrum,
+            [0.0],
+            **options,
+        )
+
+    resolved = propagate_broadband_2d(
+        axis,
+        axis,
+        mirror,
+        incident,
+        spectrum,
+        [0.0],
+        reference_electric_projection=(1.0, 0.0),
+        **options,
+    )
+    assert np.all(np.isfinite(resolved.electric))
+
+
+def test_broadband_2d_rejects_an_aliased_full_carrier_time_grid():
+    wavelength, mirror, incident = _small_f2_model()
+    spectrum = GaussianPulseSpectrum.from_intensity_fwhm(
+        central_wavelength=wavelength,
+        intensity_fwhm=30e-15,
+        n_components=3,
+    )
+    axis = np.array([-10e-9, 0.0, 10e-9])
+    with pytest.raises(ValueError, match="time spacing"):
+        propagate_broadband_2d(
+            axis,
+            axis,
+            mirror,
+            incident,
+            spectrum,
+            [0.0, 2 * spectrum.nyquist_timestep],
+        )
 
 
 def test_gaussian_pulse_spectrum_reconstructs_requested_intensity_fwhm():

@@ -41,7 +41,7 @@ def _epoch2d_parser():
 
 
 def generate_epoch2d_main(argv=None):
-    """Run the ``scpic-generate-epoch2d`` command."""
+    """Run the ``scipic-generate-epoch2d`` command."""
     args = _epoch2d_parser().parse_args(argv)
     generated = generate_epoch2d_oap_pulse(
         args.output,

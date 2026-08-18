@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.integrate import trapezoid
 
-from scpic import (
+from scipic import (
     ChromaticZernikePhase,
     FiniteRayleighTM01Beam3D,
     LinearPolarisedSuperGaussian3D,
@@ -14,8 +14,8 @@ from scpic import (
     epoch_phase_diagnostics,
     propagate_broadband_3d,
 )
-from scpic.fields import C
-from scpic.solvers import evaluate_SC_3D
+from scipic.fields import C
+from scipic.solvers import evaluate_SC_3D
 
 
 def test_jolly_angular_dispersion_has_the_requested_edge_group_delay():
@@ -193,7 +193,20 @@ def test_epoch_phase_diagnostics_detects_a_resolved_vortex():
     smooth = np.exp(1j * (0.2 * x - 0.1 * y))
     smooth_diagnostics = epoch_phase_diagnostics(smooth)
     assert not smooth_diagnostics.has_phase_singularity
+    assert not smooth_diagnostics.has_phase_topology_risk
     assert smooth_diagnostics.maximum_reliable_phase_step == pytest.approx(0.2)
+
+    centred_axis = np.array([-1.0, 0.0, 1.0])
+    centred_x, centred_y = np.meshgrid(
+        centred_axis,
+        centred_axis,
+        indexing="ij",
+    )
+    grid_centred_vortex = centred_x + 1j * centred_y
+    centred_diagnostics = epoch_phase_diagnostics(grid_centred_vortex)
+    assert not centred_diagnostics.has_phase_singularity
+    assert centred_diagnostics.has_phase_topology_risk
+    assert centred_diagnostics.interior_low_amplitude_component_count == 1
 
 
 def test_chromatic_phase_validation_is_explicit():

@@ -281,8 +281,11 @@ physical field; phase at exactly zero amplitude is undefined.
 
 `epoch_phase_diagnostics()` automates a first check. A nonzero winding-cell
 count means that a reliable two-dimensional cell contains phase circulation
-and no global scalar unwrapping exists. This is particularly relevant to the
-space-time vortices that can arise from tightly focused chromatic coupling.
+and no global scalar unwrapping exists. An enclosed low-amplitude component
+is an unresolved topology risk because a vortex exactly on a grid sample
+cannot be tested by its adjacent one-cell loops. Gate production export on
+`has_phase_topology_risk`. This is particularly relevant to the space-time
+vortices that can arise from tightly focused chromatic coupling.
 
 For a production injection:
 
